@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 export function ConnectGate({ label }: { label: string }) {
   const { signIn, walletAvailable, connecting } = useAuth();
   return (
-    <div className="glass mx-auto mt-10 flex max-w-md flex-col items-center gap-4 rounded-3xl p-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-signal-500/12 text-signal-300 ring-1 ring-signal-500/20">
+    <div className="empty-state max-w-xl">
+      <span className="flex size-12 items-center justify-center rounded-lg bg-ink-800 text-signal-300">
         <Wallet className="size-6" />
       </span>
       <h2 className="font-display text-xl font-semibold text-mist-50 tracking-[-0.02em]">Connect your wallet</h2>

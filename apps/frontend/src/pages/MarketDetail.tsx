@@ -119,60 +119,52 @@ export default function MarketDetail() {
   const marketOpenOrders = (openOrders ?? []).filter((o) => o.marketId === market.id);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className="page-container">
       <Link to="/markets" className="flex items-center gap-1.5 text-sm text-mist-400 transition-colors hover:text-mist-100">
         <ArrowLeft className="size-4" /> Markets
       </Link>
 
-      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
-          {/* Hero */}
-          <div className="glass relative overflow-hidden rounded-3xl p-6">
-            <div
-              className="pointer-events-none absolute inset-x-0 top-0 h-32 opacity-30"
-              style={{
-                background: `radial-gradient(90% 100% at 10% 0%, ${meta.category.accent}33, transparent 70%)`,
-              }}
-            />
+      <div className="glass mt-4 overflow-hidden p-5 sm:p-6">
+        <div className="relative flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-mist-300">
+            <CategoryIcon className="size-3" style={{ color: meta.category.accent }} />
+            {meta.category.label}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-mist-300">
+            <Clock className="size-3" />
+            {market.resolution ? "Closed" : `Ends ${formatEndDate(meta.endDate)}`}
+          </span>
+          {!market.resolution && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-yes-400">
+              <Radio className="size-3" /> Live
+            </span>
+          )}
+          {market.resolution && (
+            <Badge variant="signal" className="ml-auto">
+              <CheckCircle2 className="size-3" /> Resolved: {market.resolution}
+            </Badge>
+          )}
+        </div>
 
-            <div className="relative flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-mist-300">
-                <CategoryIcon className="size-3" style={{ color: meta.category.accent }} />
-                {meta.category.label}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-mist-300">
-                <Clock className="size-3" />
-                {market.resolution ? "Closed" : `Ends ${formatEndDate(meta.endDate)}`}
-              </span>
-              {!market.resolution && (
-                <span className="ml-auto flex items-center gap-1.5 text-xs text-yes-400">
-                  <Radio className="size-3 animate-pulse" /> Live
-                </span>
-              )}
-              {market.resolution && (
-                <Badge variant="signal" className="ml-auto">
-                  <CheckCircle2 className="size-3" /> Resolved: {market.resolution}
-                </Badge>
-              )}
-            </div>
-
-            <div className="relative mt-4 flex items-start justify-between gap-4">
-              <div>
-                <h1 className="font-display text-2xl font-semibold leading-snug tracking-[-0.02em] text-mist-50 sm:text-3xl">
-                  {market.title}
-                </h1>
-                <p className="mt-2 text-sm text-mist-300 leading-relaxed">{market.description}</p>
-              </div>
-              <ProbabilityRing yesPrice={pricing.yesPrice} size={72} strokeWidth={7} />
-            </div>
-
-            <div className="relative mt-5 flex flex-wrap items-center gap-2">
-              <Badge variant="yes">Yes {pricing.yesPrice}¢</Badge>
-              <Badge variant="no">No {pricing.noPrice}¢</Badge>
-              <span className="font-mono-nums text-xs text-mist-400">{market.totalQty.toLocaleString()} shares volume</span>
-            </div>
+        <div className="mt-4 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl font-semibold leading-snug tracking-[-0.02em] text-mist-50 sm:text-3xl">
+              {market.title}
+            </h1>
+            <p className="mt-2 text-sm text-mist-300 leading-relaxed">{market.description}</p>
           </div>
+          <ProbabilityRing yesPrice={pricing.yesPrice} size={72} strokeWidth={7} />
+        </div>
 
+        <div className="relative mt-5 flex flex-wrap items-center gap-2">
+          <Badge variant="yes">Yes {pricing.yesPrice}¢</Badge>
+          <Badge variant="no">No {pricing.noPrice}¢</Badge>
+          <span className="font-mono-nums text-xs text-mist-400">{market.totalQty.toLocaleString()} shares volume</span>
+        </div>
+      </div>
+
+      <div className="trade-layout mt-4">
+        <div className="min-w-0 space-y-4">
           <SectionCard icon={Radio} title="Price chart">
             <PriceChart points={chartPoints} currentYesPrice={pricing.yesPrice} isLoading={chartLoading} />
           </SectionCard>
@@ -216,7 +208,7 @@ export default function MarketDetail() {
           <RelatedMarkets market={market} />
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
+        <div className="trade-terminal min-w-0 space-y-4">
           <OrderTicket
             marketId={market.id}
             yesPrice={pricing.yesPrice}

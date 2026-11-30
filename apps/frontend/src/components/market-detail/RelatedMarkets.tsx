@@ -17,7 +17,7 @@ export function RelatedMarkets({ market }: { market: Market }) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
+        {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} className="h-56 rounded-3xl" />
         ))}
       </div>
@@ -30,8 +30,8 @@ export function RelatedMarkets({ market }: { market: Market }) {
     <div>
       <h2 className="font-display text-lg font-semibold text-mist-50">More in {categoryLabel}</h2>
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {related.map((m, i) => (
-          <MarketCard key={m.id} market={m} index={i} />
+        {related.map((m) => (
+          <MarketCard key={m.id} market={m} />
         ))}
       </div>
     </div>

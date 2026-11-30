@@ -98,8 +98,8 @@ export default function Portfolio() {
 
   if (!address) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] text-mist-50">Portfolio</h1>
+      <div className="page-container">
+        <header className="page-heading"><h1>Portfolio</h1><p>Track your balance, positions and trading activity.</p></header>
         <ConnectGate label="portfolio" />
       </div>
     );
@@ -109,27 +109,27 @@ export default function Portfolio() {
   const recentActivity = [...(history ?? [])].reverse().slice(0, 6);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] text-mist-50">Portfolio</h1>
+    <div className="page-container">
+      <header className="page-heading"><h1>Portfolio</h1><p>Track your balance, positions and trading activity.</p></header>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="glass rounded-3xl p-5">
+      <div className="account-summary">
+        <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs text-mist-400">
             <Wallet2 className="size-3.5" /> Cash balance
           </p>
           <p className="font-mono-nums mt-2 text-2xl font-semibold text-mist-50">{balanceToUsd(balance)}</p>
         </div>
-        <div className="glass rounded-3xl p-5">
+        <div className="min-w-0">
           <p className="text-xs text-mist-400">Open positions value</p>
           <p className="font-mono-nums mt-2 text-2xl font-semibold text-mist-50">${positionsValue.toFixed(2)}</p>
         </div>
-        <div className="glass rounded-3xl p-5">
+        <div className="min-w-0">
           <p className="text-xs text-mist-400">Unrealized P&amp;L</p>
           <p className={cn("font-mono-nums mt-2 text-2xl font-semibold", unrealizedPnl >= 0 ? "text-yes-400" : "text-no-400")}>
             {unrealizedPnl >= 0 ? "+" : ""}${unrealizedPnl.toFixed(2)}
           </p>
         </div>
-        <div className="glass rounded-3xl p-5">
+        <div className="min-w-0">
           <p className="text-xs text-mist-400">Realized P&amp;L</p>
           <p className={cn("font-mono-nums mt-2 text-2xl font-semibold", realizedPnl >= 0 ? "text-yes-400" : "text-no-400")}>
             {realizedPnl >= 0 ? "+" : ""}${realizedPnl.toFixed(2)}
@@ -140,7 +140,7 @@ export default function Portfolio() {
       <div className="mt-6 glass rounded-3xl p-6">
         <h2 className="font-display text-sm font-semibold text-mist-50">Net invested over time</h2>
         <p className="mt-1 text-xs text-mist-400">
-          Cumulative cash you've put into positions — buys add, sells subtract.
+          Net cash invested from your trade history.
         </p>
         <div className="mt-4">
           {historyLoading ? <Skeleton className="h-48 rounded-xl" /> : <PortfolioChart history={history ?? []} />}
@@ -154,7 +154,7 @@ export default function Portfolio() {
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {loading && Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}
         {!loading && openEntries.length === 0 && (
-          <p className="col-span-full py-10 text-center text-mist-400">
+          <p className="empty-state col-span-full">
             You don't hold any open positions yet. Head to Markets to place your first trade.
           </p>
         )}

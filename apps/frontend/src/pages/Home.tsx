@@ -1,359 +1,132 @@
-import { useMemo } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, type Variants } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Layers, Radio, Timer } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock } from "lucide-react";
 import { getMarkets } from "@/lib/api";
 import { queryKeys } from "@/lib/queryClient";
 import { getMarketPricing } from "@/lib/orderbook";
-import { getMarketMeta, formatCompactUsd } from "@/lib/marketMeta";
-import { MarketCard } from "@/components/markets/MarketCard";
-import { CategoryRail } from "@/components/markets/CategoryRail";
-import { ProbabilityRing } from "@/components/markets/ProbabilityRing";
-import { AmbientField } from "@/components/shared/AmbientField";
-import { CountUp } from "@/components/shared/CountUp";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CATEGORIES, formatEndDate, getMarketMeta } from "@/lib/marketMeta";
+import type { Market, MarketCategory } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const features = [
-  { icon: Radio, title: "Live orderbooks", body: "Every market runs on a real price-time matching engine — not a synthetic curve." },
-  { icon: Timer, title: "Instant settlement", body: "Trades clear the moment they match. Positions and balances update immediately." },
-  { icon: Layers, title: "Split & merge", body: "Mint a full Yes/No pair from cash, or redeem a pair back to cash, any time." },
-];
+function MarketRow({ market }: { market: Market }) {
+  const { yesPrice, noPrice, hasLiquidity } = getMarketPricing(market);
+  const { category, endDate } = getMarketMeta(market);
+  const Icon = category.icon;
 
-function Reveal({ children, delay = 0, y = 20, className }: { children: React.ReactNode; delay?: number; y?: number; className?: string }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.55, delay, ease: "easeOut" }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function SectionHeading({ title, to }: { title: string; to: string }) {
-  return (
-    <div className="flex items-center justify-between">
-      <div>
-        <Reveal>
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-mist-50">{title}</h2>
-        </Reveal>
-        <motion.div
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.15, ease: "easeOut" }}
-          style={{ originX: 0 }}
-          className="mt-2 h-px w-16 bg-gradient-to-r from-signal-400 to-transparent"
-        />
-      </div>
-      <Reveal delay={0.1}>
-        <Link to={to} className="group flex items-center gap-1 text-sm font-medium text-signal-300 transition-colors hover:text-signal-200">
-          See all <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+    <tr>
+      <td>
+        <Link className="feed-market" to={`/markets/${market.id}`}>
+          <span className="feed-icon"><Icon aria-hidden="true" /></span>
+          <span><small>{category.label}</small><strong>{market.title}</strong></span>
         </Link>
-      </Reveal>
-    </div>
+      </td>
+      <td><span className="feed-quote feed-yes"><span className="sr-only">Yes </span>{hasLiquidity ? `${yesPrice}¢` : "—"}</span></td>
+      <td><span className="feed-quote feed-no"><span className="sr-only">No </span>{hasLiquidity ? `${noPrice}¢` : "—"}</span></td>
+      <td className="feed-volume">{market.totalQty.toLocaleString()}</td>
+      <td className="feed-date">{formatEndDate(endDate)}</td>
+    </tr>
   );
 }
-
-const gridContainer: Variants = {
-  hidden: {},
-  show: {
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const gridItem: Variants = {
-  hidden: {
-    opacity: 0,
-    y: 24,
-  },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5,
-      ease: "easeOut",
-    },
-  },
-};
 
 export default function Home() {
-  const { data: markets, isLoading } = useQuery({ queryKey: queryKeys.markets, queryFn: getMarkets });
-
-  const open = useMemo(() => (markets ?? []).filter((m) => !m.resolution), [markets]);
-  const resolved = useMemo(() => (markets ?? []).filter((m) => !!m.resolution), [markets]);
-
-  const trending = useMemo(() => {
-    const withMeta = open.map((m) => ({ market: m, meta: getMarketMeta(m) }));
-    return withMeta
-      .sort((a, b) => (b.meta.trending ? 1 : 0) - (a.meta.trending ? 1 : 0) || b.market.totalQty - a.market.totalQty)
-      .slice(0, 3).map((w) => w.market);
-  }, [open]);
-
-  const closingSoon = useMemo(() => {
-    return open.map((m) => ({ market: m, meta: getMarketMeta(m) }))
-      .filter((w) => w.meta.endDate)
-      .sort((a, b) => a.meta.daysLeft - b.meta.daysLeft)
-      .slice(0, 3).map((w) => w.market);
-  }, [open]);
-
-  const heroMarket = trending[0] ?? open[0];
-  const heroPricing = heroMarket ? getMarketPricing(heroMarket) : null;
-
-  const totalVolume = useMemo(() => (markets ?? []).reduce((s, m) => s + m.totalQty, 0), [markets]);
-  const totalParticipants = useMemo(() => open.reduce((s, m) => s + getMarketMeta(m).participants, 0), [open]);
-
-  const tape = useMemo(() => {
-    const items = open.map((m) => ({ m, p: getMarketPricing(m) })).slice(0, 10);
-    return items.length ? [...items, ...items] : [];
-  }, [open]);
+  const [category, setCategory] = useState<MarketCategory | null>(null);
+  const [sort, setSort] = useState("volume");
+  const { data, dataUpdatedAt, isPending, isError, refetch } = useQuery({
+    queryKey: queryKeys.markets,
+    queryFn: getMarkets,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: "always",
+  });
+  const open = (data ?? []).filter((market) => !market.resolution);
+  const closing = open.filter((market) => market.endDate && Date.parse(market.endDate) > dataUpdatedAt)
+    .sort((a, b) => Date.parse(a.endDate ?? "") - Date.parse(b.endDate ?? ""));
+  const trending = open.filter((market) => market.trending)
+    .sort((a, b) => b.totalQty - a.totalQty).slice(0, 3);
+  const byVolume = [...open].sort((a, b) => b.totalQty - a.totalQty);
+  const featured = trending[0] ?? byVolume[0];
+  const featuredPricing = featured && getMarketPricing(featured);
+  const results = (sort === "closing" ? closing : byVolume)
+    .filter((market) => !category || category === market.category).slice(0, 10);
 
   return (
-    <div className="relative">
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <AmbientField />
-
-        <div className="relative mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 pt-20 pb-20 sm:px-6 sm:pt-28 sm:pb-28 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-            <motion.span
-              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05 }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-signal-500/30 bg-signal-500/10 px-3 py-1 text-xs font-medium text-signal-300"
-            >
-              <span className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-signal-400 opacity-75" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-signal-400" />
-              </span>
-              Prediction markets, priced in real time
-            </motion.span>
-
-            <h1 className="font-display mt-5 text-5xl font-semibold leading-[1.05] tracking-[-0.04em] text-mist-50 sm:text-6xl lg:text-[64px]">
-              {"Trade what you believe will happen.".split(" ").map((word, i) => (
-                <motion.span
-                  key={i}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.15 + i * 0.06, ease: "easeOut" }}
-                  className="mr-[0.25em] inline-block"
-                >
-                  {word}
-                </motion.span>
-              ))}
-            </h1>
-
-            <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 }} className="mt-5 max-w-lg text-lg text-mist-300 leading-relaxed">
-              PolyCast turns your conviction into a position. Buy Yes or No on real-world outcomes, backed by a live orderbook and settled in seconds.
-            </motion.p>
-
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.6 }} className="mt-8 flex flex-wrap gap-3">
-              <Button size="lg" asChild>
-                <Link to="/markets">Explore markets <ArrowRight className="size-4" /></Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link to="/portfolio">View portfolio</Link>
-              </Button>
-            </motion.div>
-
-            <motion.div variants={gridContainer} initial="hidden" animate="show" transition={{ delayChildren: 0.7 }} className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/[0.06] pt-6">
-              <motion.div variants={gridItem}>
-                <div className="font-display font-mono-nums text-2xl font-semibold text-mist-50">
-                  {isLoading ? <Skeleton className="h-8 w-16" /> : <CountUp value={totalVolume} format={(n) => formatCompactUsd(n)} />}
-                </div>
-                <div className="mt-1 text-xs text-mist-400">Total volume</div>
-              </motion.div>
-              <motion.div variants={gridItem}>
-                <div className="font-display font-mono-nums text-2xl font-semibold text-mist-50">
-                  {isLoading ? <Skeleton className="h-8 w-12" /> : <CountUp value={open.length} />}
-                </div>
-                <div className="mt-1 text-xs text-mist-400">Active markets</div>
-              </motion.div>
-              <motion.div variants={gridItem}>
-                <div className="font-display font-mono-nums text-2xl font-semibold text-mist-50">
-                  {isLoading ? <Skeleton className="h-8 w-16" /> : <CountUp value={totalParticipants} format={(n) => Math.round(n).toLocaleString()} />}
-                </div>
-                <div className="mt-1 text-xs text-mist-400">Traders</div>
-              </motion.div>
-            </motion.div>
-          </motion.div>
-
-          {/* Static, premium hero ticket — gentle entrance, no tilt/parallax/glare */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
-            className="relative mx-auto w-full max-w-sm lg:mx-0"
-          >
-            <div className="glass glass-hover relative rounded-3xl p-6" style={{ boxShadow: "var(--shadow-glass)" }}>
-              {heroMarket && heroPricing ? (
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-mist-300">
-                      <span className="relative flex size-1.5">
-                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-yes-400 opacity-75" />
-                        <span className="relative inline-flex size-1.5 rounded-full bg-yes-400" />
-                      </span>
-                      Live market
-                    </span>
-                    <ProbabilityRing yesPrice={heroPricing.yesPrice} size={56} strokeWidth={5} />
-                  </div>
-
-                  <h3 className="font-display mt-4 text-lg font-semibold leading-snug text-mist-50 line-clamp-3">
-                    {heroMarket.title}
-                  </h3>
-
-                  <div className="mt-5 grid grid-cols-2 gap-3">
-                    <div
-                      className="rounded-xl border border-yes-500/25 px-3 py-2.5 text-center"
-                      style={{ background: "linear-gradient(160deg, rgba(34,211,238,0.14), rgba(6,182,212,0.05))" }}
-                    >
-                      <div className="text-[11px] text-mist-400">Yes</div>
-                      <div className="font-mono-nums text-lg font-semibold text-yes-400">{heroPricing.yesPrice}¢</div>
-                    </div>
-                    <div
-                      className="rounded-xl border border-no-500/25 px-3 py-2.5 text-center"
-                      style={{ background: "linear-gradient(160deg, rgba(139,92,246,0.14), rgba(167,139,250,0.05))" }}
-                    >
-                      <div className="text-[11px] text-mist-400">No</div>
-                      <div className="font-mono-nums text-lg font-semibold text-no-400">{heroPricing.noPrice}¢</div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between text-xs text-mist-400">
-                    <span className="font-mono-nums">{formatCompactUsd(heroMarket.totalQty)} volume</span>
-                    <Link to={`/markets/${heroMarket.id}`} className="font-medium text-signal-300 hover:text-signal-200">Trade now</Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <Skeleton className="h-6 w-24" />
-                  <Skeleton className="h-14 w-full" />
-                  <Skeleton className="h-16 w-full" />
-                </div>
-              )}
-            </div>
-          </motion.div>
+    <div className="page-container market-feed">
+      <header className="landing-hero">
+        <div className="landing-intro">
+          <p className="landing-eyebrow">PolyCast prediction markets</p>
+          <h1>Trade on what happens next.</h1>
+          <p>Browse real-world events and take a Yes or No position. Follow market prices as new information comes in.</p>
+          <Button className="landing-cta" asChild><Link to="/markets">Explore markets <ArrowRight /></Link></Button>
         </div>
-      </section>
-
-      {/* Live ticker tape */}
-      {tape.length > 0 && (
-        <section className="border-y border-white/[0.06] bg-white/[0.015] py-3 overflow-hidden">
-          <motion.div
-            className="flex w-max gap-8 whitespace-nowrap"
-            animate={{ x: ["0%", "-50%"] }}
-            transition={{ duration: 40, repeat: Infinity, ease: "linear" }}
-          >
-            {tape.map(({ m, p }, i) => (
-              <Link key={`${m.id}-${i}`} to={`/markets/${m.id}`} className="group flex items-center gap-2 text-sm">
-                <span className="max-w-[220px] truncate text-mist-300 group-hover:text-mist-100">{m.title}</span>
-                <span className="font-mono-nums text-yes-400">{p.yesPrice}¢</span>
-                <span className="text-mist-500">/</span>
-                <span className="font-mono-nums text-no-400">{p.noPrice}¢</span>
-                <span className="mx-2 h-3 w-px bg-white/[0.1]" />
-              </Link>
-            ))}
-          </motion.div>
-        </section>
-      )}
-
-      {/* Categories */}
-      <section className="border-t border-white/[0.06] py-10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Reveal><CategoryRail /></Reveal>
+        <div className="landing-feature">
+          <h2>Featured market</h2>
+          {featured && featuredPricing ? (
+            <Link className="landing-feature-link" to={`/markets/${featured.id}`}>
+              <span className="landing-category">{featured.category}</span>
+              <strong>{featured.title}</strong>
+              {featuredPricing.hasLiquidity ? (
+                <div className="landing-quotes">
+                  <span>Yes <b>{featuredPricing.yesPrice}¢</b></span>
+                  <span>No <b>{featuredPricing.noPrice}¢</b></span>
+                </div>
+              ) : <p>No quotes available</p>}
+              <span className="landing-feature-footer">{featured.totalQty.toLocaleString()} shares traded <ArrowUpRight aria-hidden="true" /></span>
+            </Link>
+          ) : isPending ? <Skeleton className="mt-4 h-28 bg-white/10" />
+            : <p>{isError ? "Markets are temporarily unavailable." : "There are no open markets right now."}</p>}
         </div>
-      </section>
+      </header>
 
-      {/* Trending */}
-      <section className="border-t border-white/[0.06] py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <SectionHeading title="Trending markets" to="/markets" />
-          {isLoading ? (
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-3xl" />)}
-            </div>
-          ) : trending.length === 0 ? (
-            <p className="col-span-full py-10 text-center text-mist-400">No markets yet. Check back soon.</p>
-          ) : (
-            <motion.div variants={gridContainer} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-60px" }} className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {trending.map((m, i) => (
-                <motion.div key={m.id} variants={gridItem} whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
-                  <MarketCard market={m} index={i} />
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-        </div>
-      </section>
+      <div className="feed-summary">
+        {data && <><span><b>{open.length.toLocaleString()}</b> open markets</span><span><b>{open.reduce((total, market) => total + market.totalQty, 0).toLocaleString()}</b> shares traded in open markets</span></>}
+        <span className="feed-update">
+          {isError ? "Updates unavailable" : dataUpdatedAt ? <>Updated <time dateTime={new Date(dataUpdatedAt).toISOString()}>{new Date(dataUpdatedAt).toLocaleTimeString()}</time></> : "Loading markets"}
+        </span>
+      </div>
 
-      {/* Closing soon */}
-      {!isLoading && closingSoon.length > 0 && (
-        <section className="border-t border-white/[0.06] py-14">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <SectionHeading title="Closing soon" to="/markets" />
-            <motion.div variants={gridContainer} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-60px" }} className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {closingSoon.map((m, i) => (
-                <motion.div key={m.id} variants={gridItem} whileHover={{ y: -6 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
-                  <MarketCard market={m} index={i} />
-                </motion.div>
-              ))}
-            </motion.div>
+      <div className="feed-layout">
+        <section className="feed-panel" aria-labelledby="open-markets">
+          <div className="feed-panel-heading">
+            <h2 id="open-markets">Open markets</h2>
+            <select aria-label="Sort open markets" value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="volume">Most traded</option><option value="closing">Closing soon</option>
+            </select>
           </div>
-        </section>
-      )}
-
-      {/* Feature strip */}
-      <section className="border-t border-white/[0.06] py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <motion.div variants={gridContainer} initial="hidden" whileInView="show" viewport={{ once: true, margin: "-60px" }} className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {features.map((f) => (
-              <motion.div key={f.title} variants={gridItem} whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="glass glass-hover group relative overflow-hidden rounded-3xl p-6">
-                <div className="relative">
-                  <f.icon className="size-5 text-signal-400" />
-                </div>
-                <h3 className="font-display relative mt-3 text-base font-semibold text-mist-50">{f.title}</h3>
-                <p className="relative mt-1.5 text-sm text-mist-400 leading-relaxed">{f.body}</p>
-              </motion.div>
+          <div className="feed-categories" role="group" aria-label="Market categories">
+            <button aria-pressed={!category} onClick={() => setCategory(null)}>All markets</button>
+            {CATEGORIES.filter(({ key }) => open.some((market) => market.category === key)).map(({ key, label }) => (
+              <button key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>
             ))}
-          </motion.div>
-        </div>
-      </section>
+          </div>
+          {isPending ? <div className="space-y-3 p-4" role="status" aria-label="Loading markets">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-12" />)}</div>
+            : !data && isError ? <div className="p-5"><p>Unable to load markets.</p><Button className="mt-3" variant="outline" onClick={() => void refetch()}>Try again</Button></div>
+            : results.length ? (
+              <table className="feed-table">
+                <thead><tr><th scope="col">Market</th><th scope="col">Yes</th><th scope="col">No</th><th scope="col" className="feed-volume">Shares traded</th><th scope="col" className="feed-date">Closes</th></tr></thead>
+                <tbody>{results.map((market) => <MarketRow key={market.id} market={market} />)}</tbody>
+              </table>
+            ) : <p className="p-5 text-sm text-mist-400">No markets match this view.</p>}
+          <Link className="feed-panel-footer" to={category ? `/markets?category=${encodeURIComponent(category)}` : "/markets"}>Browse the market directory <ArrowRight aria-hidden="true" /></Link>
+        </section>
 
-      {/* Closing CTA */}
-      <section className="border-t border-white/[0.06] py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-60px" }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="glass relative overflow-hidden rounded-3xl px-8 py-14 text-center sm:px-16"
-            style={{ backgroundImage: "radial-gradient(ellipse 60% 80% at 50% 0%, rgba(79,140,255,0.10), transparent)" }}
-          >
-            <Reveal>
-              <h2 className="font-display relative text-3xl font-semibold tracking-[-0.02em] text-mist-50 sm:text-4xl">
-                {resolved.length > 0 ? `${resolved.length} markets already settled. Yours is next.` : "Your first position is one click away."}
-              </h2>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <p className="relative mx-auto mt-3 max-w-md text-mist-300">No sign-up friction, no synthetic pricing — just a live book and a fast fill.</p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <div className="relative mt-8 flex justify-center">
-                <Button size="lg" asChild>
-                  <Link to="/markets">Start trading <ArrowRight className="size-4" /></Link>
-                </Button>
-              </div>
-            </Reveal>
-          </motion.div>
-        </div>
-      </section>
+        <aside className="feed-sidebar" aria-label="Market highlights">
+          {([{ title: "Trending", markets: trending }, { title: "Closing soon", markets: closing.slice(0, 3) }]).map((section) => (
+            <section key={section.title} className="feed-panel">
+              <div className="feed-panel-heading"><h2>{section.title}</h2></div>
+              {section.markets.length ? (
+                <ul>{section.markets.map((market) => (
+                  <li key={market.id}><Link className="feed-highlight" to={`/markets/${market.id}`}>
+                    <span><strong>{market.title}</strong><small><Clock aria-hidden="true" /> {market.endDate ? formatEndDate(new Date(market.endDate)) : "No closing date"}</small></span>
+                    <ArrowUpRight aria-hidden="true" />
+                  </Link></li>
+                ))}</ul>
+              ) : <p className="px-4 pb-4 text-sm text-mist-400">{isPending ? "Loading markets…" : isError ? "Markets unavailable." : "No markets to show."}</p>}
+            </section>
+          ))}
+        </aside>
+      </div>
     </div>
   );
 }
