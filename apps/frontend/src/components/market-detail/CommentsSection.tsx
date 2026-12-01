@@ -20,7 +20,7 @@ function timeAgo(iso: string) {
 }
 
 export function CommentsSection({ marketId }: { marketId: string }) {
-  const { address, signIn, walletAvailable } = useAuth();
+  const { address, signIn, connecting } = useAuth();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
 
@@ -74,10 +74,10 @@ export function CommentsSection({ marketId }: { marketId: string }) {
         ) : (
           <button
             onClick={signIn}
-            disabled={!walletAvailable}
+            disabled={connecting}
             className="w-full rounded-xl border border-dashed border-white/[0.12] px-3 py-3 text-center text-sm text-mist-400 transition-colors hover:border-white/[0.2] hover:text-mist-200 disabled:opacity-50"
           >
-            {walletAvailable ? "Connect a wallet to join the discussion" : "Install a Solana wallet to comment"}
+            {"Connect a wallet to join the discussion"}
           </button>
         )}
       </div>

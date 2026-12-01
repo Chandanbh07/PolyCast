@@ -1,5 +1,6 @@
 import axios from "axios";
 import { supabase } from "./supabase";
+import { supabaseMarketFeedEnabled } from "./marketFeedRealtime";
 import type {
   ChartPoint,
   CommentEntry,
@@ -22,7 +23,10 @@ export const BACKEND_URL =
 
 export const api = axios.create({
   baseURL: BACKEND_URL,
+  timeout: 12_000,
 });
+
+const publicApi = axios.create({ baseURL: BACKEND_URL, timeout: 8_000 });
 
 // The backend middleware (apps/backend/middleware.ts) reads `req.headers.authorization`
 // and passes it directly to supabase.auth.getUser(token) — no "Bearer " prefix.
@@ -39,13 +43,20 @@ api.interceptors.request.use(async (config) => {
 // Endpoints — these map 1:1 to apps/backend/index.ts. Nothing here is invented.
 // ---------------------------------------------------------------------------
 
-export async function getMarkets(): Promise<Market[]> {
-  const res = await api.get<{ markets: Market[] }>("/markets");
+export async function getMarkets({ signal }: { signal?: AbortSignal } = {}): Promise<Market[]> {
+  if (supabaseMarketFeedEnabled) {
+    const timeout = AbortSignal.timeout(8_000);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const { data, error } = await supabase.rpc("polycast_market_snapshot").abortSignal(requestSignal);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Market[];
+  }
+  const res = await publicApi.get<{ markets: Market[] }>("/markets", { signal });
   return res.data.markets;
 }
 
 export async function getMarket(marketId: string): Promise<Market | null> {
-  const res = await api.get<{ market: Market | null }>("/market", {
+  const res = await publicApi.get<{ market: Market | null }>("/market", {
     params: { marketId },
   });
   return res.data.market;
@@ -97,17 +108,17 @@ export async function offramp(payload: OfframpPayload): Promise<{ message: strin
 // ---------------------------------------------------------------------------
 
 export async function getTrades(marketId: string, limit = 50): Promise<Trade[]> {
-  const res = await api.get<{ trades: Trade[] }>("/trades", { params: { marketId, limit } });
+  const res = await publicApi.get<{ trades: Trade[] }>("/trades", { params: { marketId, limit } });
   return res.data.trades;
 }
 
 export async function getMarketStats(marketId: string): Promise<MarketStats> {
-  const res = await api.get<{ stats: MarketStats }>("/stats", { params: { marketId } });
+  const res = await publicApi.get<{ stats: MarketStats }>("/stats", { params: { marketId } });
   return res.data.stats;
 }
 
 export async function getChart(marketId: string): Promise<ChartPoint[]> {
-  const res = await api.get<{ points: ChartPoint[] }>("/chart", { params: { marketId } });
+  const res = await publicApi.get<{ points: ChartPoint[] }>("/chart", { params: { marketId } });
   return res.data.points;
 }
 
@@ -117,7 +128,7 @@ export async function getOpenOrders(): Promise<OpenOrder[]> {
 }
 
 export async function getComments(marketId: string): Promise<CommentEntry[]> {
-  const res = await api.get<{ comments: CommentEntry[] }>("/comments", { params: { marketId } });
+  const res = await publicApi.get<{ comments: CommentEntry[] }>("/comments", { params: { marketId } });
   return res.data.comments;
 }
 
@@ -127,6 +138,6 @@ export async function postComment(payload: CreateCommentPayload): Promise<{ comm
 }
 
 export async function getLeaderboard(): Promise<LeaderboardEntry[]> {
-  const res = await api.get<{ leaderboard: LeaderboardEntry[] }>("/leaderboard");
+  const res = await publicApi.get<{ leaderboard: LeaderboardEntry[] }>("/leaderboard");
   return res.data.leaderboard;
 }

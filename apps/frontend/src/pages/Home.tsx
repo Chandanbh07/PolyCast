@@ -1,131 +1,141 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { InternationalMarkets } from "@/components/home/InternationalMarkets";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpRight, Clock } from "lucide-react";
-import { getMarkets } from "@/lib/api";
-import { queryKeys } from "@/lib/queryClient";
-import { getMarketPricing } from "@/lib/orderbook";
-import { CATEGORIES, formatEndDate, getMarketMeta } from "@/lib/marketMeta";
-import type { Market, MarketCategory } from "@/lib/types";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { HorizonWave } from "@/components/home/HorizonWave";
+import { PriceChart } from "@/components/market-detail/PriceChart";
+import { MarketCard } from "@/components/markets/MarketCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function MarketRow({ market }: { market: Market }) {
-  const { yesPrice, noPrice, hasLiquidity } = getMarketPricing(market);
-  const { category, endDate } = getMarketMeta(market);
-  const Icon = category.icon;
-
-  return (
-    <tr>
-      <td>
-        <Link className="feed-market" to={`/markets/${market.id}`}>
-          <span className="feed-icon"><Icon aria-hidden="true" /></span>
-          <span><small>{category.label}</small><strong>{market.title}</strong></span>
-        </Link>
-      </td>
-      <td><span className="feed-quote feed-yes"><span className="sr-only">Yes </span>{hasLiquidity ? `${yesPrice}¢` : "—"}</span></td>
-      <td><span className="feed-quote feed-no"><span className="sr-only">No </span>{hasLiquidity ? `${noPrice}¢` : "—"}</span></td>
-      <td className="feed-volume">{market.totalQty.toLocaleString()}</td>
-      <td className="feed-date">{formatEndDate(endDate)}</td>
-    </tr>
-  );
-}
+import { getChart } from "@/lib/api";
+import { supabaseMarketFeedEnabled } from "@/lib/marketFeedRealtime";
+import { CATEGORIES, formatEndDate, getMarketMeta } from "@/lib/marketMeta";
+import { getMarketPricing } from "@/lib/orderbook";
+import { queryKeys } from "@/lib/queryClient";
+import { getDemoChart, simulatedPrices, usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
 
 export default function Home() {
-  const [category, setCategory] = useState<MarketCategory | null>(null);
-  const [sort, setSort] = useState("volume");
-  const { data, dataUpdatedAt, isPending, isError, refetch } = useQuery({
-    queryKey: queryKeys.markets,
-    queryFn: getMarkets,
-    refetchInterval: 10_000,
-    refetchOnWindowFocus: "always",
+  const [preview, setPreview] = useState<"market" | "directory">("market");
+  const { data, sourceMarkets, demoTick, dataUpdatedAt, isPending, isError, refetch } = usePublicMarketFeed(10_000);
+  const markets = (data ?? []).filter((market) => !market.resolution);
+  const featured = [...markets].sort((a, b) => Number(b.trending) - Number(a.trending) || b.totalQty - a.totalQty)[0];
+  const pricing = featured && getMarketPricing(featured);
+  const featuredMeta = featured && getMarketMeta(featured);
+  const source = sourceMarkets?.find((market) => market.id === featured?.id);
+  const id = featured?.id ?? "";
+  const { data: chart } = useQuery({
+    queryKey: queryKeys.chart(id),
+    queryFn: () => getChart(id),
+    enabled: Boolean(id) && !supabaseMarketFeedEnabled,
+    refetchInterval: 15_000,
   });
-  const open = (data ?? []).filter((market) => !market.resolution);
-  const closing = open.filter((market) => market.endDate && Date.parse(market.endDate) > dataUpdatedAt)
-    .sort((a, b) => Date.parse(a.endDate ?? "") - Date.parse(b.endDate ?? ""));
-  const trending = open.filter((market) => market.trending)
-    .sort((a, b) => b.totalQty - a.totalQty).slice(0, 3);
-  const byVolume = [...open].sort((a, b) => b.totalQty - a.totalQty);
-  const featured = trending[0] ?? byVolume[0];
-  const featuredPricing = featured && getMarketPricing(featured);
-  const results = (sort === "closing" ? closing : byVolume)
-    .filter((market) => !category || category === market.category).slice(0, 10);
+  const demoSeries = Boolean(simulatedPrices && source?.id.startsWith("staging-"));
+  const points = demoSeries && source ? getDemoChart(source, demoTick) : chart;
+  const moreMarkets = markets.filter((market) => market.id !== featured?.id).sort((a, b) => b.totalQty - a.totalQty).slice(0, 3);
+  const categories = CATEGORIES.filter(({ key }) => markets.some((market) => market.category === key));
+  const closeDate = featuredMeta?.endDate;
+  const daysLeft = closeDate && dataUpdatedAt ? Math.ceil((closeDate.getTime() - dataUpdatedAt) / 86_400_000) : null;
 
   return (
-    <div className="page-container market-feed">
-      <header className="landing-hero">
-        <div className="landing-intro">
-          <p className="landing-eyebrow">PolyCast prediction markets</p>
-          <h1>Trade on what happens next.</h1>
-          <p>Browse real-world events and take a Yes or No position. Follow market prices as new information comes in.</p>
-          <Button className="landing-cta" asChild><Link to="/markets">Explore markets <ArrowRight /></Link></Button>
+    <div className="market-home">
+      <div className="launch-stage">
+      <section className="home-horizon" aria-labelledby="polycast-hero-title">
+        <HorizonWave />
+        <div className="home-horizon-copy">
+          <h1 id="polycast-hero-title">See where the odds<br className="hidden sm:block" /> are moving.</h1>
+          <p>Track prediction markets, follow the Yes and No prices, and try a position with demo funds in staging.</p>
+          <div className="home-horizon-actions">
+            <Button className="home-horizon-primary" asChild><Link to="/dashboard">Open dashboard <ArrowRight /></Link></Button>
+            <Button className="home-horizon-secondary" variant="outline" asChild><Link to="/markets">Browse markets</Link></Button>
+          </div>
         </div>
-        <div className="landing-feature">
-          <h2>Featured market</h2>
-          {featured && featuredPricing ? (
-            <Link className="landing-feature-link" to={`/markets/${featured.id}`}>
-              <span className="landing-category">{featured.category}</span>
-              <strong>{featured.title}</strong>
-              {featuredPricing.hasLiquidity ? (
-                <div className="landing-quotes">
-                  <span>Yes <b>{featuredPricing.yesPrice}¢</b></span>
-                  <span>No <b>{featuredPricing.noPrice}¢</b></span>
+      </section>
+      <div className="page-container launch-product">
+        <div className="launch-preview-tabs" role="group" aria-label="Product preview">
+          <button type="button" aria-pressed={preview === "market"} onClick={() => setPreview("market")}>Featured market</button>
+          <button type="button" aria-pressed={preview === "directory"} onClick={() => setPreview("directory")}>Market list</button>
+        </div>
+        <div className="launch-preview-shell">
+          <div className="launch-preview-bar"><strong>PolyCast</strong><span>{simulatedPrices ? "Paper trading preview" : "Market preview"}</span></div>
+          {preview === "directory" ? (
+            markets.length ? <div className="market-grid">{markets.slice(0, 6).map((market) => <MarketCard key={market.id} market={market} />)}</div>
+              : <p className="p-5 text-sm text-mist-400">{isPending ? "Loading markets…" : "No markets available."}</p>
+          ) : (
+        <section className="launch-feature" aria-labelledby="featured-market-title">
+          {isPending ? <div role="status" aria-label="Loading featured market"><Skeleton className="h-52" /></div>
+            : !featured || !pricing || !featuredMeta ? (
+              <div className="empty-state">
+                <h2 id="featured-market-title">Featured market</h2>
+                <p>{isError ? "Markets are temporarily unavailable." : "No open markets right now."}</p>
+                {isError && <Button variant="outline" onClick={() => void refetch()}>Try again</Button>}
+              </div>
+            ) : (
+              <>
+                <header className="launch-feature-header">
+                  <div>
+                    <p className="launch-kicker">Featured market · {featuredMeta.category.label}</p>
+                    <h2 id="featured-market-title">{featured.title}</h2>
+                  </div>
+                  <Link className="dashboard-action" to={`/markets/${featured.id}`}>Market details <ArrowUpRight aria-hidden="true" /></Link>
+                </header>
+                <div className="launch-feature-body">
+                  <div className="launch-feature-chart">
+                    {pricing.hasLiquidity && points?.length ? (
+                      <>
+                        <h3>{demoSeries ? "Simulated Yes price" : "Yes price history"}</h3>
+                        <PriceChart points={points} currentYesPrice={pricing.yesPrice} />
+                      </>
+                    ) : (
+                      <div className="launch-feature-description">
+                        <h3>About this market</h3><p>{featured.description}</p>
+                        <p>Price history is unavailable.</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="launch-feature-odds">
+                    <h3>Current quotes</h3>
+                    <div className="market-quotes">
+                      <span>Yes <b>{pricing.hasLiquidity ? `${pricing.yesPrice}¢` : "—"}</b></span>
+                      <span>No <b>{pricing.hasLiquidity ? `${pricing.noPrice}¢` : "—"}</b></span>
+                    </div>
+                    <dl>
+                      <div><dt>Shares traded</dt><dd>{featured.totalQty.toLocaleString()}</dd></div>
+                      {closeDate && <div><dt>Closes</dt><dd>{formatEndDate(closeDate)}{daysLeft && daysLeft > 0 ? ` · ${daysLeft}d left` : ""}</dd></div>}
+                    </dl>
+                  </div>
                 </div>
-              ) : <p>No quotes available</p>}
-              <span className="landing-feature-footer">{featured.totalQty.toLocaleString()} shares traded <ArrowUpRight aria-hidden="true" /></span>
-            </Link>
-          ) : isPending ? <Skeleton className="mt-4 h-28 bg-white/10" />
-            : <p>{isError ? "Markets are temporarily unavailable." : "There are no open markets right now."}</p>}
+              </>
+            )}
+        </section>
+          )}
         </div>
-      </header>
-
-      <div className="feed-summary">
-        {data && <><span><b>{open.length.toLocaleString()}</b> open markets</span><span><b>{open.reduce((total, market) => total + market.totalQty, 0).toLocaleString()}</b> shares traded in open markets</span></>}
-        <span className="feed-update">
-          {isError ? "Updates unavailable" : dataUpdatedAt ? <>Updated <time dateTime={new Date(dataUpdatedAt).toISOString()}>{new Date(dataUpdatedAt).toLocaleTimeString()}</time></> : "Loading markets"}
-        </span>
+      </div>
       </div>
 
-      <div className="feed-layout">
-        <section className="feed-panel" aria-labelledby="open-markets">
-          <div className="feed-panel-heading">
-            <h2 id="open-markets">Open markets</h2>
-            <select aria-label="Sort open markets" value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="volume">Most traded</option><option value="closing">Closing soon</option>
-            </select>
-          </div>
-          <div className="feed-categories" role="group" aria-label="Market categories">
-            <button aria-pressed={!category} onClick={() => setCategory(null)}>All markets</button>
-            {CATEGORIES.filter(({ key }) => open.some((market) => market.category === key)).map(({ key, label }) => (
-              <button key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>
+      <div className="page-container launch-discovery">
+        <InternationalMarkets />
+        <section className="launch-explore" aria-labelledby="launch-market-discovery">
+          <header>
+            <h2 id="launch-market-discovery">Explore markets</h2>
+            <Link className="dashboard-action" to="/markets">All markets <ArrowRight aria-hidden="true" /></Link>
+          </header>
+          {categories.length > 0 && <nav className="launch-categories" aria-label="Browse market categories">
+            {categories.map(({ key, label, icon: Icon }) => (
+              <Link key={key} to={`/markets?category=${encodeURIComponent(key)}`}><Icon aria-hidden="true" /> {label}</Link>
             ))}
-          </div>
-          {isPending ? <div className="space-y-3 p-4" role="status" aria-label="Loading markets">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-12" />)}</div>
-            : !data && isError ? <div className="p-5"><p>Unable to load markets.</p><Button className="mt-3" variant="outline" onClick={() => void refetch()}>Try again</Button></div>
-            : results.length ? (
-              <table className="feed-table">
-                <thead><tr><th scope="col">Market</th><th scope="col">Yes</th><th scope="col">No</th><th scope="col" className="feed-volume">Shares traded</th><th scope="col" className="feed-date">Closes</th></tr></thead>
-                <tbody>{results.map((market) => <MarketRow key={market.id} market={market} />)}</tbody>
-              </table>
-            ) : <p className="p-5 text-sm text-mist-400">No markets match this view.</p>}
-          <Link className="feed-panel-footer" to={category ? `/markets?category=${encodeURIComponent(category)}` : "/markets"}>Browse the market directory <ArrowRight aria-hidden="true" /></Link>
+          </nav>}
+          {moreMarkets.length ? <div className="market-grid">{moreMarkets.map((market) => <MarketCard key={market.id} market={market} />)}</div>
+            : !isPending && <p className="text-sm text-mist-400">Browse the directory for all available markets.</p>}
         </section>
-
-        <aside className="feed-sidebar" aria-label="Market highlights">
-          {([{ title: "Trending", markets: trending }, { title: "Closing soon", markets: closing.slice(0, 3) }]).map((section) => (
-            <section key={section.title} className="feed-panel">
-              <div className="feed-panel-heading"><h2>{section.title}</h2></div>
-              {section.markets.length ? (
-                <ul>{section.markets.map((market) => (
-                  <li key={market.id}><Link className="feed-highlight" to={`/markets/${market.id}`}>
-                    <span><strong>{market.title}</strong><small><Clock aria-hidden="true" /> {market.endDate ? formatEndDate(new Date(market.endDate)) : "No closing date"}</small></span>
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link></li>
-                ))}</ul>
-              ) : <p className="px-4 pb-4 text-sm text-mist-400">{isPending ? "Loading markets…" : isError ? "Markets unavailable." : "No markets to show."}</p>}
-            </section>
-          ))}
-        </aside>
+        <section className="launch-steps" aria-labelledby="launch-steps-title">
+          <h2 id="launch-steps-title" className="mb-4 text-xl font-semibold">How PolyCast works</h2>
+          <ol className="market-grid">
+            <li><h3>Find a market</h3><p>Browse categories and read the resolution criteria.</p></li>
+            <li><h3>Compare Yes and No</h3><p>Review current prices and available market history.</p></li>
+            <li><h3>Track your positions</h3><p>Follow the market and review your activity in the dashboard.</p></li>
+          </ol>
+        </section>
       </div>
     </div>
   );

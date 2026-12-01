@@ -1,0 +1,12 @@
+# Supabase market feed staging
+
+The homepage and market directory can read market snapshots directly from Supabase. Read-only market detail uses the same snapshot. Trading, balances, and wallet authentication still use their existing services.
+
+1. Use a separate Supabase Free project for staging. Apply the existing Prisma migrations to its PostgreSQL database from `packages/db` with `bunx prisma migrate deploy`. Point `DATABASE_URL` at the staging database for this command. Populate it with test markets.
+2. Apply [the feed migration](migrations/20261130170000_public_market_feed.sql) in the staging project's SQL Editor. This exposes a filtered snapshot to anonymous and authenticated callers and revokes direct Data API access to the Prisma application tables. The Realtime topic is public and carries only a refresh signal. Staging must allow subscriptions to public Realtime channels for push updates.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the staging project's URL and public key in the frontend preview environment. Set `VITE_MARKET_FEED_SOURCE=supabase` and rebuild. Keep the setting out of production until staging passes. The existing `VITE_BACKEND_URL` still serves endpoints outside the read-only market feed.
+4. Open the homepage and market directory in two browsers. Confirm that the snapshot RPC loads in each and that a staging market change shows up in both without reload. Disconnect and reconnect a browser to verify it catches up. With Realtime unavailable, either page rechecks the snapshot every 30 seconds while visible.
+5. Before production cutover, confirm the production Supabase database has the same live market data the trade engine writes. If it is a separate database, arrange a data migration or a one-way feed first. Switching back to the existing market API requires removing `VITE_MARKET_FEED_SOURCE` and rebuilding the frontend.
+
+For a local visual demo, also set `VITE_MARKET_FEED_DEMO=true`. This adds clearly labeled sample quote movement to open `staging-` markets in the browser. The preview reads market details from the same snapshot as the list. Demo movement does not write to Supabase.
+Demo mode also enables a simulated chart and a local paper trading ticket. The account starts with zero demo cash and no shares. Add demo cash in Profile. Cash, positions, and activity persist across routes and reloads in the same browser and origin. Paper trades do not require wallet sign-in or send requests to the trading backend.

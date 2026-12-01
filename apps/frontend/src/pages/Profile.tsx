@@ -67,10 +67,12 @@ export default function Profile() {
               <p className="font-mono-nums text-2xl font-semibold text-mist-50">{balanceToUsd(balance)}</p>
             )}
           </div>
-          <div className="flex gap-2">
-            <RampDialog mode="onramp" />
-            <RampDialog mode="offramp" />
-          </div>
+          {import.meta.env.VITE_ENABLE_MOCK_FUNDING === "true" ? (
+            <div className="flex gap-2" aria-label="Mock funding">
+              <RampDialog mode="onramp" />
+              <RampDialog mode="offramp" />
+            </div>
+          ) : <p className="text-sm text-mist-400">Payments are unavailable.</p>}
         </section>
       </div>
     </div>

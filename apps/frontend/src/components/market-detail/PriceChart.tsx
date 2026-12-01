@@ -65,7 +65,7 @@ export function PriceChart({
       </div>
       <div className="mt-3 h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
+          <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="yesFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={YES_LINE} stopOpacity={0.32} />
@@ -85,7 +85,7 @@ export function PriceChart({
               domain={[0, 100]}
               stroke={AXIS}
               tick={{ fontSize: 11, fill: AXIS }}
-              width={34}
+              width={42}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v) => `${v}¢`}

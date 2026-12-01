@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { getMarkets } from "@/lib/api";
-import { queryKeys } from "@/lib/queryClient";
+import { usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
 import { getMarketPricing } from "@/lib/orderbook";
 import { CATEGORIES } from "@/lib/marketMeta";
 import { MarketCard } from "@/components/markets/MarketCard";
@@ -14,7 +12,7 @@ import { Button } from "@/components/ui/button";
 type SortKey = "volume" | "yes-high" | "yes-low";
 
 export default function Markets() {
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: queryKeys.markets, queryFn: getMarkets });
+  const { data, isPending, isError, refetch } = usePublicMarketFeed();
   const [params, setParams] = useSearchParams();
   const category = CATEGORIES.find((item) => item.key === params.get("category"));
   const [query, setQuery] = useState("");

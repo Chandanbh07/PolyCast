@@ -67,12 +67,34 @@ function parseOrderbook(orderbook: unknown): Orderbook {
     return {};
 }
 
-// Get all markets
-app.get("/markets", async (req, res) => {
-    const markets = await prisma.market.findMany();
-    res.json({
-        markets
+function logMarketDatabaseError(operation: string, error: unknown) {
+    const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    console.error(operation, {
+        errorType: error instanceof Error ? error.name : "UnknownError",
+        code: typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : undefined,
+        databaseConfigured: Boolean(process.env.DATABASE_URL),
     });
+}
+
+app.get("/health", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        await prisma.market.findFirst();
+        res.json({ status: "ready" });
+    } catch (error) {
+        logMarketDatabaseError("Market database health check failed", error);
+        res.status(503).json({ status: "unavailable" });
+    }
+});
+
+app.get("/markets", async (_req, res) => {
+    try {
+        const markets = await prisma.market.findMany();
+        res.json({ markets });
+    } catch (error) {
+        logMarketDatabaseError("Unable to query markets", error);
+        res.status(503).json({ message: "Markets are temporarily unavailable" });
+    }
 });
 
 app.post("/order", middleware, async (req, res) => {
@@ -1321,7 +1343,15 @@ app.post("/comments", middleware, async (req, res) => {
     res.json({ comment });
 })
 
-app.post("/onramp", middleware, async (req, res) => {
+function requireMockFunding(_req: express.Request, res: express.Response, next: express.NextFunction) {
+    if (process.env.ENABLE_MOCK_FUNDING !== "true") {
+        res.status(503).json({ message: "Payment processing is unavailable" });
+        return;
+    }
+    next();
+}
+
+app.post("/onramp", requireMockFunding, middleware, async (req, res) => {
     const { success, data } = OnrampSchema.safeParse(req.body);
     const userId: string = req.userId;
 
@@ -1368,7 +1398,7 @@ app.post("/onramp", middleware, async (req, res) => {
     }
 });
 
-app.post("/offramp", middleware, async (req, res) => {
+app.post("/offramp", requireMockFunding, middleware, async (req, res) => {
     const { success, data } = OfframpSchema.safeParse(req.body);
     const userId: string = req.userId;
 

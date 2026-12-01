@@ -24,7 +24,7 @@ export function OrderTicket({
   noQty: number;
   resolved: boolean;
 }) {
-  const { address, signIn, walletAvailable } = useAuth();
+  const { address, signIn, connecting } = useAuth();
   const queryClient = useQueryClient();
 
   const [side, setSide] = useState<"yes" | "no">("yes");
@@ -133,8 +133,8 @@ export function OrderTicket({
       )}
 
       {!address ? (
-        <Button className="mt-4 w-full" onClick={signIn} disabled={!walletAvailable}>
-          {walletAvailable ? "Connect wallet to trade" : "Install a Solana wallet to trade"}
+        <Button className="mt-4 w-full" onClick={signIn} disabled={connecting}>
+          {"Connect wallet to trade"}
         </Button>
       ) : (
         <Button

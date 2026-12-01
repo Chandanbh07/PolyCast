@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/international-markets", "destination": "https://gamma-api.polymarket.com/events" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
