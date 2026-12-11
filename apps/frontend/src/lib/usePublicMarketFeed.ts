@@ -1,3 +1,4 @@
+import { localDemo } from "./demoMode";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getMarkets } from "./api";
@@ -6,7 +7,7 @@ import { getMarketPricing } from "./orderbook";
 import { queryKeys } from "./queryClient";
 import type { ChartPoint, Market } from "./types";
 
-export const simulatedPrices = supabaseMarketFeedEnabled && import.meta.env.VITE_MARKET_FEED_DEMO === "true";
+export const simulatedPrices = localDemo || (supabaseMarketFeedEnabled && import.meta.env.VITE_MARKET_FEED_DEMO === "true");
 const tickMs = 4_000;
 const offsets = [0, 2, 1, -1, 2, 0, -2, 1, -2, -1];
 

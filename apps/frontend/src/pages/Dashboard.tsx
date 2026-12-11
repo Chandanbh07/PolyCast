@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getChart } from "@/lib/api";
+import { localDemo } from "@/lib/demoMode";
 import { supabaseMarketFeedEnabled } from "@/lib/marketFeedRealtime";
 import { queryKeys } from "@/lib/queryClient";
 import { Link } from "react-router-dom";
@@ -73,7 +74,7 @@ export default function Dashboard() {
   const chart = useQuery({
     queryKey: queryKeys.chart(chartMarketId),
     queryFn: () => getChart(chartMarketId),
-    enabled: Boolean(chartMarketId) && !supabaseMarketFeedEnabled,
+    enabled: Boolean(chartMarketId) && !localDemo && !supabaseMarketFeedEnabled,
     refetchInterval: 15_000,
   });
   const results = (sort === "closing" ? closing : byVolume)

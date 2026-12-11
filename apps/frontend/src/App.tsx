@@ -1,3 +1,4 @@
+import { localDemo } from "@/lib/demoMode";
 import { Routes, Route } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
 import Home from "@/pages/Home";
@@ -22,7 +23,7 @@ function App() {
         <Route index element={<Home />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="markets" element={<Markets />} />
-        <Route path="markets/:marketId" element={supabaseMarketFeedEnabled ? <PublicMarketDetail /> : <MarketDetail />} />
+        <Route path="markets/:marketId" element={localDemo || supabaseMarketFeedEnabled ? <PublicMarketDetail /> : <MarketDetail />} />
         <Route path="portfolio" element={simulatedPrices ? <PaperSummary /> : <Portfolio />} />
         <Route path="orders" element={simulatedPrices ? <PaperActivity /> : <Orders />} />
         <Route path="leaderboard" element={simulatedPrices ? <PaperSummary leaderboard /> : <Leaderboard />} />

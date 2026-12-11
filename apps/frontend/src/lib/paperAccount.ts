@@ -1,3 +1,4 @@
+import { localDemo } from "./demoMode";
 import { useSyncExternalStore } from "react";
 import type { PositionType } from "./types";
 
@@ -7,8 +8,9 @@ type Trade = { action: PaperAction; marketId: string; title: string; side: Posit
 type Entry = { id: string; time: string; label: string; cashDelta: number; qty?: number; marketId?: string; title?: string; side?: PositionType };
 type Account = { cash: number; funding: number; positions: Record<string, Position>; entries: Entry[] };
 
-const key = "polycast-paper-ledger-v1";
-const empty: Account = { cash: 0, funding: 0, positions: {}, entries: [] };
+const key = localDemo ? "polycast-local-demo-ledger-v1" : "polycast-paper-ledger-v1";
+const startingCash = localDemo ? 50_000 : 0;
+const empty: Account = { cash: startingCash, funding: startingCash, positions: {}, entries: [] };
 const listeners = new Set<() => void>();
 let serialized: string | null = null;
 let snapshot = empty;

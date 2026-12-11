@@ -1,15 +1,17 @@
 import { useEffect } from "react";
+import { localDemo } from "./demoMode";
 import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "./supabase";
+import { getSupabase } from "./supabase";
 import { queryKeys } from "./queryClient";
 
-export const supabaseMarketFeedEnabled = import.meta.env.VITE_MARKET_FEED_SOURCE === "supabase";
+export const supabaseMarketFeedEnabled = !localDemo && import.meta.env.VITE_MARKET_FEED_SOURCE === "supabase";
 
 export function useMarketFeedRealtime() {
   const client = useQueryClient();
 
   useEffect(() => {
     if (!supabaseMarketFeedEnabled) return;
+    const supabase = getSupabase();
 
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let closed = false;

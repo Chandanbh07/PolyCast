@@ -9,6 +9,7 @@ import { MarketCard } from "@/components/markets/MarketCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getChart } from "@/lib/api";
+import { localDemo } from "@/lib/demoMode";
 import { supabaseMarketFeedEnabled } from "@/lib/marketFeedRealtime";
 import { CATEGORIES, formatEndDate, getMarketMeta } from "@/lib/marketMeta";
 import { getMarketPricing } from "@/lib/orderbook";
@@ -27,7 +28,7 @@ export default function Home() {
   const { data: chart } = useQuery({
     queryKey: queryKeys.chart(id),
     queryFn: () => getChart(id),
-    enabled: Boolean(id) && !supabaseMarketFeedEnabled,
+    enabled: Boolean(id) && !localDemo && !supabaseMarketFeedEnabled,
     refetchInterval: 15_000,
   });
   const demoSeries = Boolean(simulatedPrices && source?.id.startsWith("staging-"));
@@ -114,7 +115,7 @@ export default function Home() {
       </div>
 
       <div className="page-container launch-discovery">
-        <InternationalMarkets />
+        {!localDemo && <InternationalMarkets />}
         <section className="launch-explore" aria-labelledby="launch-market-discovery">
           <header>
             <h2 id="launch-market-discovery">Explore markets</h2>

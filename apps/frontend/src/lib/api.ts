@@ -1,5 +1,7 @@
 import axios from "axios";
-import { supabase } from "./supabase";
+import { localDemo } from "./demoMode";
+import { demoMarkets } from "./demoMarkets";
+import { getSupabase } from "./supabase";
 import { supabaseMarketFeedEnabled } from "./marketFeedRealtime";
 import type {
   ChartPoint,
@@ -31,7 +33,7 @@ const publicApi = axios.create({ baseURL: BACKEND_URL, timeout: 8_000 });
 // The backend middleware (apps/backend/middleware.ts) reads `req.headers.authorization`
 // and passes it directly to supabase.auth.getUser(token) — no "Bearer " prefix.
 api.interceptors.request.use(async (config) => {
-  const { data } = await supabase.auth.getSession();
+  const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
   if (token) {
     config.headers.Authorization = token;
@@ -44,10 +46,11 @@ api.interceptors.request.use(async (config) => {
 // ---------------------------------------------------------------------------
 
 export async function getMarkets({ signal }: { signal?: AbortSignal } = {}): Promise<Market[]> {
+  if (localDemo) return demoMarkets;
   if (supabaseMarketFeedEnabled) {
     const timeout = AbortSignal.timeout(8_000);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    const { data, error } = await supabase.rpc("polycast_market_snapshot").abortSignal(requestSignal);
+    const { data, error } = await getSupabase().rpc("polycast_market_snapshot").abortSignal(requestSignal);
     if (error) throw new Error(error.message);
     return (data ?? []) as Market[];
   }

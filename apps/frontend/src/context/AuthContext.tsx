@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { supabase } from "@/lib/supabase";
+import { localDemo } from "@/lib/demoMode";
+import { getSupabase } from "@/lib/supabase";
 import { discoverWallets, type WalletChoice } from "@/lib/solanaWallets";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,7 +23,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     : null;
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (localDemo) return;
+    const { data: { subscription } } = getSupabase().auth.onAuthStateChange((_event, session) => {
       const value: unknown = session?.user.user_metadata.custom_claims?.address;
       setAddress(typeof value === "string" ? value : null);
     });
@@ -30,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function signIn() {
+    if (localDemo) return;
     setFailure("");
     setWallets(discoverWallets());
   }
@@ -39,14 +42,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFailure("");
     try {
       const wallet = await choice.connect();
-      const { data, error } = await supabase.auth.signInWithWeb3({
+      const { data, error } = await getSupabase().auth.signInWithWeb3({
         chain: "solana",
         statement: "Sign in to PolyCast.",
         wallet,
       });
       if (error) throw error;
       if (!data.user?.user_metadata.custom_claims?.address) {
-        await supabase.auth.signOut();
+        await getSupabase().auth.signOut();
         throw new Error("Sign-in did not return a wallet address.");
       }
       setWallets(null);
@@ -61,7 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    const { error } = await supabase.auth.signOut();
+    if (localDemo) return;
+    const { error } = await getSupabase().auth.signOut();
     if (error) toast.error("Unable to disconnect your wallet. Try again.");
   }
 

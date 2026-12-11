@@ -1,3 +1,4 @@
+import { localDemo } from "@/lib/demoMode";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export function PaperProfile() {
 
   return (
     <div className="page-container">
-      <header className="page-heading"><h1>Profile</h1><p>Fund your paper account or manage your wallet sign-in.</p></header>
+      <header className="page-heading"><h1>Profile</h1><p>{localDemo ? "Manage your browser’s paper trading balance." : "Fund your paper account or manage your wallet sign-in."}</p></header>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="glass p-5">
           <h2 className="font-semibold">Demo cash</h2>
@@ -44,12 +45,12 @@ export function PaperProfile() {
             <p className="text-sm" role="status">{status}</p>
           </form>
         </section>
-        <section className="glass p-5">
+        {!localDemo && <section className="glass p-5">
           <h2 className="font-semibold">Wallet sign-in</h2>
           <p className="my-3 break-all text-sm text-mist-400">{address ?? "Wallet sign-in is optional for paper trading."}</p>
           {address ? <Button variant="outline" onClick={() => void signOut()}>Disconnect wallet</Button>
             : <Button disabled={connecting} onClick={signIn}>Connect wallet</Button>}
-        </section>
+        </section>}
       </div>
     </div>
   );
