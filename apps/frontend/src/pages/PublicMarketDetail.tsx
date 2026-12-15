@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getMarketPricing } from "@/lib/orderbook";
 import { localDemo } from "@/lib/demoMode";
 import { getPaperDepth, usePaperAccount } from "@/lib/paperAccount";
-import { paperAskBook } from "@/lib/paperDepth";
+import { paperBook } from "@/lib/paperDepth";
 import { formatEndDate, getMarketMeta } from "@/lib/marketMeta";
 import { getDemoChart, simulatedPrices, usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
 
@@ -47,7 +47,10 @@ export default function PublicMarketDetail() {
               </section>}
               {!market.resolution && <section className="glass p-5">
                 <h2 className="mb-4 font-semibold">Order book</h2>
-                <OrderbookView yesBook={depth ? paperAskBook(depth, "Yes", price.yesPrice) : price.yesBook} noBook={depth ? paperAskBook(depth, "No", price.noPrice) : price.noBook} />
+                <OrderbookView yesBook={depth ? paperBook(depth, "Yes", price.yesPrice, "Buy") : price.yesBook} noBook={depth ? paperBook(depth, "No", price.noPrice, "Buy") : price.noBook} />
+                {depth && <div className="mt-5 border-t border-ink-700 pt-4">
+                  <OrderbookView bids yesBook={paperBook(depth, "Yes", price.yesPrice, "Sell")} noBook={paperBook(depth, "No", price.noPrice, "Sell")} />
+                </div>}
               </section>}
               <section className="glass p-5">
                 <h2 className="font-semibold">Resolution criteria</h2>

@@ -55,6 +55,11 @@ function append(previous: Account, entry: Omit<Entry, "time" | "id">) {
   return [{ ...entry, time: new Date().toISOString(), id: crypto.randomUUID() }, ...previous.entries];
 }
 
+export async function resetLocalDemo() {
+  if (!localDemo) return;
+  await update(() => empty);
+}
+
 export async function addDemoCash(cents: number) {
   if (!Number.isSafeInteger(cents) || cents < 1 || cents > 100_000) {
     throw new Error("Enter a demo deposit between $0.01 and $1,000.");

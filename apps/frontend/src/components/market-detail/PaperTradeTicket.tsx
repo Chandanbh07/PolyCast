@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "react-router-dom";
 import { localDemo } from "@/lib/demoMode";
-import { demoCash, emptyPosition, executePaperTrade, previewPaperTrade, usePaperAccount, type PaperAction } from "@/lib/paperAccount";
+import { demoCash, emptyPosition, executePaperTrade, previewPaperTrade, resetLocalDemo, usePaperAccount, type PaperAction } from "@/lib/paperAccount";
 
 type Action = PaperAction;
 type Side = "Yes" | "No";
@@ -17,6 +17,7 @@ export function PaperTradeTicket({ marketId, title, yesPrice, noPrice }: { marke
   const [action, setAction] = useState<Action>("Buy");
   const [side, setSide] = useState<Side>("Yes");
   const [quantity, setQuantity] = useState("1");
+  const [confirmReset, setConfirmReset] = useState(false);
   const paired = action === "Split" || action === "Merge";
   const debit = action === "Buy" || action === "Split";
   const sharePrice = paired ? 100 : side === "Yes" ? yesPrice : noPrice;
@@ -38,10 +39,26 @@ export function PaperTradeTicket({ marketId, title, yesPrice, noPrice }: { marke
     }
   }
 
+  async function reset() {
+    setPending(true);
+    try {
+      await resetLocalDemo();
+      setAction("Buy");
+      setSide("Yes");
+      setQuantity("1");
+      setConfirmReset(false);
+      setMessage("Demo reset. $500.00 and all order book shares restored.");
+    } catch {
+      setMessage("Unable to reset the demo. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <section className="glass p-5">
       <h2 className="font-semibold">Paper trading</h2>
-      <p className="mt-1 text-sm text-mist-400">{localDemo ? "Buys take the lowest asks first. Sells use bids implied by the opposite asks." : "Practice at the displayed price using your shared demo balance."}</p>
+      <p className="mt-1 text-sm text-mist-400">{localDemo ? "Buys take the lowest asks first. Sells fill the highest bids for the same outcome." : "Practice at the displayed price using your shared demo balance."}</p>
       <dl className="my-4 grid grid-cols-3 gap-2 text-sm">
         <div><dt className="text-mist-400">Demo cash</dt><dd className="font-semibold">{demoCash(account.cash)}</dd></div>
         <div><dt className="text-mist-400">Yes shares</dt><dd className="font-semibold">{position.Yes}</dd></div>
@@ -62,6 +79,15 @@ export function PaperTradeTicket({ marketId, title, yesPrice, noPrice }: { marke
       </form>
       <p role="status" className="mt-3 text-sm text-mist-300">{message}</p>
       <Link className="mt-3 inline-block text-sm text-signal-300" to="/orders">View demo activity</Link>
+      {localDemo && <div className="mt-4 border-t border-ink-700 pt-4">
+        {confirmReset ? <>
+          <p className="mb-2 text-sm text-mist-400">Restore $500 and all order books, and clear demo positions and activity in this browser?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={pending} onClick={() => void reset()}>Confirm reset</Button>
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmReset(false)}>Cancel</Button>
+          </div>
+        </> : <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setConfirmReset(true)}>Reset demo</Button>}
+      </div>}
     </section>
   );
 }

@@ -2,19 +2,21 @@ import { bookLevels } from "@/lib/orderbook";
 import type { Orderbook } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function Side({ book, side }: { book: Orderbook; side: "yes" | "no" }) {
-  const levels = bookLevels(book).slice(0, 6);
+function Side({ book, side, bids }: { book: Orderbook; side: "yes" | "no"; bids: boolean }) {
+  const sortedLevels = bookLevels(book);
+  const levels = (bids ? sortedLevels.reverse() : sortedLevels).slice(0, 6);
+  const kind = bids ? "bids" : "asks";
   const maxQty = Math.max(1, ...levels.map((l) => l.qty));
   const accent = side === "yes" ? "yes" : "no";
 
   return (
-    <div>
+    <div role="group" aria-label={`${side === "yes" ? "Yes" : "No"} ${kind}`}>
       <div className="mb-2 flex items-center justify-between text-xs font-medium text-mist-400">
-        <span>{side === "yes" ? "Yes asks" : "No asks"}</span>
+        <span>{side === "yes" ? "Yes" : "No"} {kind}</span>
         <span>Qty available</span>
       </div>
       {levels.length === 0 ? (
-        <p className="py-6 text-center text-sm text-mist-400">No resting {side} asks</p>
+        <p className="py-6 text-center text-sm text-mist-400">No resting {side} {kind}</p>
       ) : (
         <div className="space-y-1">
           {levels.map((l) => (
@@ -40,11 +42,11 @@ function Side({ book, side }: { book: Orderbook; side: "yes" | "no" }) {
   );
 }
 
-export function OrderbookView({ yesBook, noBook }: { yesBook: Orderbook; noBook: Orderbook }) {
+export function OrderbookView({ yesBook, noBook, bids = false }: { yesBook: Orderbook; noBook: Orderbook; bids?: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-      <Side book={yesBook} side="yes" />
-      <Side book={noBook} side="no" />
+      <Side book={yesBook} side="yes" bids={bids} />
+      <Side book={noBook} side="no" bids={bids} />
     </div>
   );
 }
