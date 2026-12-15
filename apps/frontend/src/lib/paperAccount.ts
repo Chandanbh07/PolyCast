@@ -1,12 +1,13 @@
 import { localDemo } from "./demoMode";
 import { useSyncExternalStore } from "react";
+import { initialPaperDepth, quotePaperFill, type PaperDepth } from "./paperDepth";
 import type { PositionType } from "./types";
 
 export type PaperAction = "Buy" | "Sell" | "Split" | "Merge";
 type Position = Record<PositionType, number>;
 type Trade = { action: PaperAction; marketId: string; title: string; side: PositionType; qty: number; price: number };
 type Entry = { id: string; time: string; label: string; cashDelta: number; qty?: number; marketId?: string; title?: string; side?: PositionType };
-type Account = { cash: number; funding: number; positions: Record<string, Position>; entries: Entry[] };
+type Account = { cash: number; funding: number; positions: Record<string, Position>; entries: Entry[]; depth?: Record<string, PaperDepth> };
 
 const key = localDemo ? "polycast-local-demo-ledger-v1" : "polycast-paper-ledger-v1";
 const startingCash = localDemo ? 50_000 : 0;
@@ -66,31 +67,47 @@ export async function addDemoCash(cents: number) {
   }));
 }
 
-export function paperTradeError(account: Account, trade: Trade) {
-  const { action, marketId, side, qty, price } = trade;
-  if (!Number.isSafeInteger(qty) || qty < 1 || qty > 10_000) return "Enter a whole quantity from 1 to 10,000.";
-  if (!Number.isSafeInteger(price) || price < 1 || price > 100) return "Price unavailable.";
-  const position = account.positions[marketId] ?? emptyPosition;
-  const pairs = Math.min(position.Yes, position.No);
-  if ((action === "Buy" || action === "Split") && qty * price > account.cash) return "Insufficient demo cash.";
-  if (action === "Sell" && qty > position[side]) return `You hold ${position[side]} ${side} shares to sell.`;
-  if (action === "Merge" && qty > pairs) return `You hold ${pairs} complete pairs to merge.`;
-  return "";
+export function getPaperDepth(account: Account, marketId: string) {
+  return account.depth?.[marketId] ?? initialPaperDepth;
 }
 
-export async function executePaperTrade(trade: Trade) {
-  const { action, marketId, title, side, qty, price } = trade;
+function pricePaperTrade(account: Account, trade: Trade) {
+  const { action, marketId, side, qty, price } = trade;
+  if (localDemo && (action === "Buy" || action === "Sell")) {
+    return quotePaperFill(getPaperDepth(account, marketId), action, side, price, qty);
+  }
+  return { amount: qty * price, depth: undefined };
+}
+
+export function previewPaperTrade(account: Account, trade: Trade) {
+  const { action, marketId, side, qty, price } = trade;
+  if (!Number.isSafeInteger(qty) || qty < 1 || qty > 10_000) return { error: "Enter a whole quantity from 1 to 10,000." };
+  if (!Number.isSafeInteger(price) || price < 1 || price > 100) return { error: "Price unavailable." };
+  const position = account.positions[marketId] ?? emptyPosition;
+  const pairs = Math.min(position.Yes, position.No);
+  const fill = pricePaperTrade(account, trade);
+  if (action === "Sell" && qty > position[side]) return { error: `You hold ${position[side]} ${side} shares to sell.`, fill };
+  if (action === "Merge" && qty > pairs) return { error: `You hold ${pairs} complete pairs to merge.`, fill };
+  if (!fill) return { error: "Not enough shares available at the displayed levels." };
+  if ((action === "Buy" || action === "Split") && fill.amount > account.cash) return { error: "Insufficient demo cash.", fill };
+  return { error: "", fill };
+}
+
+export async function executePaperTrade(trade: Trade, quotedAmount: number) {
+  const { action, marketId, title, side, qty } = trade;
   const paired = action === "Split" || action === "Merge";
   const debit = action === "Buy" || action === "Split";
   await update((previous) => {
-    const error = paperTradeError(previous, trade);
-    if (error) throw new Error(error);
+    const { error, fill } = previewPaperTrade(previous, trade);
+    if (error || !fill) throw new Error(error);
+    if (fill.amount !== quotedAmount) throw new Error("The available prices changed. Review the new quote and try again.");
     const position = previous.positions[marketId] ?? emptyPosition;
     const delta = action === "Buy" || action === "Split" ? qty : -qty;
-    const cashDelta = qty * price * (debit ? -1 : 1);
+    const cashDelta = fill.amount * (debit ? -1 : 1);
     return {
       ...previous,
       cash: previous.cash + cashDelta,
+      ...(fill.depth && { depth: { ...previous.depth, [marketId]: fill.depth } }),
       positions: {
         ...previous.positions,
         [marketId]: {

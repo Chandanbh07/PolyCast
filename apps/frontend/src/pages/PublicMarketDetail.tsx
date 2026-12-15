@@ -5,17 +5,22 @@ import { OrderbookView } from "@/components/market-detail/OrderbookView";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMarketPricing } from "@/lib/orderbook";
+import { localDemo } from "@/lib/demoMode";
+import { getPaperDepth, usePaperAccount } from "@/lib/paperAccount";
+import { paperAskBook } from "@/lib/paperDepth";
 import { formatEndDate, getMarketMeta } from "@/lib/marketMeta";
 import { getDemoChart, simulatedPrices, usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
 
 export default function PublicMarketDetail() {
   const { marketId } = useParams();
+  const account = usePaperAccount();
   const { data, sourceMarkets, demoTick, isPending, isError, refetch } = usePublicMarketFeed();
   const market = data?.find((item) => item.id === marketId);
   const price = market && getMarketPricing(market);
   const meta = market && getMarketMeta(market);
   const source = sourceMarkets?.find((item) => item.id === marketId);
   const demo = simulatedPrices && marketId?.startsWith("staging-") && !market?.resolution && price?.hasLiquidity;
+  const depth = localDemo && market ? getPaperDepth(account, market.id) : null;
 
   return (
     <div className={demo ? "page-container" : "page-container max-w-3xl"}>
@@ -42,7 +47,7 @@ export default function PublicMarketDetail() {
               </section>}
               {!market.resolution && <section className="glass p-5">
                 <h2 className="mb-4 font-semibold">Order book</h2>
-                <OrderbookView yesBook={price.yesBook} noBook={price.noBook} />
+                <OrderbookView yesBook={depth ? paperAskBook(depth, "Yes", price.yesPrice) : price.yesBook} noBook={depth ? paperAskBook(depth, "No", price.noPrice) : price.noBook} />
               </section>}
               <section className="glass p-5">
                 <h2 className="font-semibold">Resolution criteria</h2>

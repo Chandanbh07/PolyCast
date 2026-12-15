@@ -10,7 +10,7 @@ function Side({ book, side }: { book: Orderbook; side: "yes" | "no" }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-xs font-medium text-mist-400">
-        <span>Price</span>
+        <span>{side === "yes" ? "Yes asks" : "No asks"}</span>
         <span>Qty available</span>
       </div>
       {levels.length === 0 ? (
