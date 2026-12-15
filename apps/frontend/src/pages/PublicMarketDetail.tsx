@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMarketPricing } from "@/lib/orderbook";
 import { localDemo } from "@/lib/demoMode";
-import { getPaperDepth, usePaperAccount } from "@/lib/paperAccount";
+import { getPaperDepth, paperAsksWithOrders, usePaperAccount } from "@/lib/paperAccount";
 import { paperBook } from "@/lib/paperDepth";
 import { formatEndDate, getMarketMeta } from "@/lib/marketMeta";
 import { getDemoChart, simulatedPrices, usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
@@ -21,6 +21,7 @@ export default function PublicMarketDetail() {
   const source = sourceMarkets?.find((item) => item.id === marketId);
   const demo = simulatedPrices && marketId?.startsWith("staging-") && !market?.resolution && price?.hasLiquidity;
   const depth = localDemo && market ? getPaperDepth(account, market.id) : null;
+  const orders = account.limitSells?.filter((order) => order.marketId === marketId) ?? [];
 
   return (
     <div className={demo ? "page-container" : "page-container max-w-3xl"}>
@@ -47,7 +48,7 @@ export default function PublicMarketDetail() {
               </section>}
               {!market.resolution && <section className="glass p-5">
                 <h2 className="mb-4 font-semibold">Order book</h2>
-                <OrderbookView yesBook={depth ? paperBook(depth, "Yes", price.yesPrice, "Buy") : price.yesBook} noBook={depth ? paperBook(depth, "No", price.noPrice, "Buy") : price.noBook} />
+                <OrderbookView showAll={Boolean(depth)} yesBook={depth ? paperAsksWithOrders(paperBook(depth, "Yes", price.yesPrice, "Buy"), orders, "Yes") : price.yesBook} noBook={depth ? paperAsksWithOrders(paperBook(depth, "No", price.noPrice, "Buy"), orders, "No") : price.noBook} />
                 {depth && <div className="mt-5 border-t border-ink-700 pt-4">
                   <OrderbookView bids yesBook={paperBook(depth, "Yes", price.yesPrice, "Sell")} noBook={paperBook(depth, "No", price.noPrice, "Sell")} />
                 </div>}

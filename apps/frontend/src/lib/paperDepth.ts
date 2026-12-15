@@ -28,17 +28,20 @@ export function quotePaperFill(
   side: PositionType,
   price: number,
   qty: number,
+  minimumPrice?: number,
 ) {
   const bids = depth.bids ?? initialBids;
   const book = action === "Buy" ? depth : bids;
   let remaining = qty;
   let amount = 0;
   const levels = book[side].map((available, index) => {
+    const executionPrice = levelPrice(action, price, index);
+    if (minimumPrice !== undefined && executionPrice < minimumPrice) return available;
     const filled = Math.min(remaining, available);
     remaining -= filled;
-    amount += filled * levelPrice(action, price, index);
+    amount += filled * executionPrice;
     return available - filled;
   });
-  if (remaining > 0) return null;
-  return { amount, depth: action === "Buy" ? { ...depth, [side]: levels } : { ...depth, bids: { ...bids, [side]: levels } } };
+  if (remaining > 0 && minimumPrice === undefined) return null;
+  return { amount, filledQty: qty - remaining, depth: action === "Buy" ? { ...depth, [side]: levels } : { ...depth, bids: { ...bids, [side]: levels } } };
 }

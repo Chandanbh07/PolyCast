@@ -2,9 +2,10 @@ import { bookLevels } from "@/lib/orderbook";
 import type { Orderbook } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function Side({ book, side, bids }: { book: Orderbook; side: "yes" | "no"; bids: boolean }) {
+function Side({ book, side, bids, showAll }: { book: Orderbook; side: "yes" | "no"; bids: boolean; showAll: boolean }) {
   const sortedLevels = bookLevels(book);
-  const levels = (bids ? sortedLevels.reverse() : sortedLevels).slice(0, 6);
+  if (bids) sortedLevels.reverse();
+  const levels = showAll ? sortedLevels : sortedLevels.slice(0, 6);
   const kind = bids ? "bids" : "asks";
   const maxQty = Math.max(1, ...levels.map((l) => l.qty));
   const accent = side === "yes" ? "yes" : "no";
@@ -42,11 +43,11 @@ function Side({ book, side, bids }: { book: Orderbook; side: "yes" | "no"; bids:
   );
 }
 
-export function OrderbookView({ yesBook, noBook, bids = false }: { yesBook: Orderbook; noBook: Orderbook; bids?: boolean }) {
+export function OrderbookView({ yesBook, noBook, bids = false, showAll = false }: { yesBook: Orderbook; noBook: Orderbook; bids?: boolean; showAll?: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-      <Side book={yesBook} side="yes" bids={bids} />
-      <Side book={noBook} side="no" bids={bids} />
+      <Side book={yesBook} side="yes" bids={bids} showAll={showAll} />
+      <Side book={noBook} side="no" bids={bids} showAll={showAll} />
     </div>
   );
 }

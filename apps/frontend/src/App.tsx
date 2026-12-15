@@ -1,4 +1,7 @@
 import { localDemo } from "@/lib/demoMode";
+import { useEffect } from "react";
+import { getMarketPricing } from "@/lib/orderbook";
+import { matchPaperLimitSells, usePaperAccount } from "@/lib/paperAccount";
 import { Routes, Route } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
 import Home from "@/pages/Home";
@@ -12,12 +15,28 @@ import Profile from "@/pages/Profile";
 import NotFound from "@/pages/NotFound";
 import PublicMarketDetail from "@/pages/PublicMarketDetail";
 import { PaperActivity, PaperProfile, PaperSummary } from "@/pages/PaperAccountPages";
-import { simulatedPrices } from "@/lib/usePublicMarketFeed";
+import { simulatedPrices, usePublicMarketFeed } from "@/lib/usePublicMarketFeed";
 import { supabaseMarketFeedEnabled, useMarketFeedRealtime } from "@/lib/marketFeedRealtime";
+
+function PaperLimitMatching() {
+  const { limitSells } = usePaperAccount();
+  const { data } = usePublicMarketFeed();
+  useEffect(() => {
+    if (!limitSells?.length || !data) return;
+    const prices = new Map(data.map((market) => {
+      const { yesPrice, noPrice } = getMarketPricing(market);
+      return [market.id, { Yes: yesPrice, No: noPrice }] as const;
+    }));
+    void matchPaperLimitSells(prices).catch(console.error);
+  }, [data, limitSells]);
+  return null;
+}
 
 function App() {
   useMarketFeedRealtime();
   return (
+    <>
+    {localDemo && <PaperLimitMatching />}
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
@@ -31,6 +50,7 @@ function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </>
   );
 }
 

@@ -1,13 +1,14 @@
 import { localDemo } from "./demoMode";
 import { useSyncExternalStore } from "react";
 import { initialPaperDepth, quotePaperFill, type PaperDepth } from "./paperDepth";
-import type { PositionType } from "./types";
+import type { Orderbook, PositionType } from "./types";
 
 export type PaperAction = "Buy" | "Sell" | "Split" | "Merge";
 type Position = Record<PositionType, number>;
 type Trade = { action: PaperAction; marketId: string; title: string; side: PositionType; qty: number; price: number };
 type Entry = { id: string; time: string; label: string; cashDelta: number; qty?: number; marketId?: string; title?: string; side?: PositionType };
-type Account = { cash: number; funding: number; positions: Record<string, Position>; entries: Entry[]; depth?: Record<string, PaperDepth> };
+type LimitSell = { id: string; marketId: string; title: string; side: PositionType; qty: number; limit: number };
+type Account = { cash: number; funding: number; positions: Record<string, Position>; entries: Entry[]; depth?: Record<string, PaperDepth>; limitSells?: LimitSell[] };
 
 const key = localDemo ? "polycast-local-demo-ledger-v1" : "polycast-paper-ledger-v1";
 const startingCash = localDemo ? 50_000 : 0;
@@ -45,7 +46,9 @@ export function usePaperAccount() {
 
 async function update(change: (previous: Account) => Account) {
   await navigator.locks.request(key, () => {
-    const next = change(read());
+    const previous = read();
+    const next = change(previous);
+    if (next === previous) return;
     localStorage.setItem(key, JSON.stringify(next));
     listeners.forEach((listener) => listener());
   });
@@ -76,6 +79,70 @@ export function getPaperDepth(account: Account, marketId: string) {
   return account.depth?.[marketId] ?? initialPaperDepth;
 }
 
+export function availablePaperPosition(account: Account, marketId: string) {
+  const available = { ...(account.positions[marketId] ?? emptyPosition) };
+  for (const order of account.limitSells ?? []) {
+    if (order.marketId === marketId) available[order.side] -= order.qty;
+  }
+  return available;
+}
+
+export function limitSellError(account: Account, marketId: string, side: PositionType, qty: number, limit: number) {
+  if (!Number.isSafeInteger(qty) || qty < 1 || qty > 10_000) return "Enter a whole quantity from 1 to 10,000.";
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 99) return "Enter a limit price from 1¢ to 99¢.";
+  const available = availablePaperPosition(account, marketId)[side];
+  return qty > available ? `You have ${available} ${side} shares available to sell.` : "";
+}
+
+export function paperAsksWithOrders(book: Orderbook, orders: LimitSell[], side: PositionType) {
+  const asks = { ...book };
+  for (const order of orders) {
+    if (order.side !== side) continue;
+    asks[order.limit] = { availableQty: (asks[order.limit]?.availableQty ?? 0) + order.qty, orders: [] };
+  }
+  return asks;
+}
+
+function matchLimitSell(account: Account, order: LimitSell, referencePrice: number) {
+  const { marketId, side, qty, limit, title } = order;
+  const fill = quotePaperFill(getPaperDepth(account, marketId), "Sell", side, referencePrice, qty, limit);
+  if (!fill?.filledQty) return account;
+  const position = account.positions[marketId];
+  return {
+    ...account,
+    cash: account.cash + fill.amount,
+    depth: { ...account.depth, [marketId]: fill.depth },
+    positions: { ...account.positions, [marketId]: { ...position, [side]: position[side] - fill.filledQty } },
+    limitSells: account.limitSells?.flatMap((item) => item.id !== order.id ? [item] :
+      item.qty === fill.filledQty ? [] : [{ ...item, qty: item.qty - fill.filledQty }]),
+    entries: append(account, { label: "Limit sell filled", side, qty: fill.filledQty, cashDelta: fill.amount, marketId, title }),
+  };
+}
+
+export async function placePaperLimitSell(input: Omit<LimitSell, "id">, referencePrice: number) {
+  if (!localDemo) return;
+  await update((previous) => {
+    const error = limitSellError(previous, input.marketId, input.side, input.qty, input.limit);
+    if (error) throw new Error(error);
+    const order = { ...input, id: crypto.randomUUID() };
+    const account = { ...previous, limitSells: [...(previous.limitSells ?? []), order] };
+    return matchLimitSell(account, order, referencePrice);
+  });
+}
+
+export async function cancelPaperLimitSell(id: string) {
+  await update((previous) => ({ ...previous, limitSells: previous.limitSells?.filter((order) => order.id !== id) }));
+}
+
+export async function matchPaperLimitSells(prices: Map<string, Position>) {
+  await update((previous) => [...(previous.limitSells ?? [])]
+    .sort((a, b) => a.limit - b.limit)
+    .reduce((account, order) => {
+      const price = prices.get(order.marketId)?.[order.side];
+      return price === undefined ? account : matchLimitSell(account, order, price);
+    }, previous));
+}
+
 function pricePaperTrade(account: Account, trade: Trade) {
   const { action, marketId, side, qty, price } = trade;
   if (localDemo && (action === "Buy" || action === "Sell")) {
@@ -88,7 +155,7 @@ export function previewPaperTrade(account: Account, trade: Trade) {
   const { action, marketId, side, qty, price } = trade;
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > 10_000) return { error: "Enter a whole quantity from 1 to 10,000." };
   if (!Number.isSafeInteger(price) || price < 1 || price > 100) return { error: "Price unavailable." };
-  const position = account.positions[marketId] ?? emptyPosition;
+  const position = availablePaperPosition(account, marketId);
   const pairs = Math.min(position.Yes, position.No);
   const fill = pricePaperTrade(account, trade);
   if (action === "Sell" && qty > position[side]) return { error: `You hold ${position[side]} ${side} shares to sell.`, fill };
